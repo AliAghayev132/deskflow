@@ -10,6 +10,10 @@ finish-args:
   - --share=network
   - --device=dri
   - --talk-name=org.kde.StatusNotifierWatcher
+  # Files sent from another computer are saved in Downloads
+  - --filesystem=xdg-download
+  # Locking all computers together
+  - --talk-name=org.freedesktop.ScreenSaver
 cleanup:
   - /include
   - "*.a"
