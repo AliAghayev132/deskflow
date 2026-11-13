@@ -9,8 +9,10 @@
 #include <cstddef>
 
 #if defined(Q_OS_WIN) || defined(_WIN32)
-#include <shellapi.h>
+// windows.h has to come first, shellapi.h depends on it
 #include <windows.h>
+
+#include <shellapi.h>
 #elif defined(__APPLE__)
 #include "gui/OSXHelpers.h"
 #else
