@@ -260,9 +260,12 @@ void FileTransferTests::sendsFolders()
   writeFile(source.filePath("Photos/2024/b.jpg"), "bb");
   writeFile(source.filePath("Photos/.hidden"), "h");
   writeFile(source.filePath("note.txt"), "n");
-  // A link pointing out of the folder is not followed
+  // A link pointing out of the folder is not followed.
+  // Windows makes a .lnk shortcut instead, which is an ordinary file.
   writeFile(outside.filePath("secret.txt"), "secret");
-  QFile::link(outside.filePath("secret.txt"), source.filePath("Photos/link.txt"));
+#ifndef Q_OS_WIN
+  QVERIFY(QFile::link(outside.filePath("secret.txt"), source.filePath("Photos/link.txt")));
+#endif
   // "Photos" is already there, the new one becomes "Photos (2)"
   QDir(target.path()).mkpath("Photos");
 
