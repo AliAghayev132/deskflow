@@ -56,6 +56,13 @@ int main(int argc, char *argv[])
 #if !defined(Q_OS_MACOS) && !defined(Q_OS_WIN)
   if (QT_VERSION < QT_VERSION_CHECK(6, 10, 0))
     deskflow::platform::setAppId();
+
+  // Wayland only tells the focused window about the clipboard and only lets it change the clipboard,
+  // so copying files and clipboard history wouldn't work from the background. Through XWayland they do.
+  // Set QT_QPA_PLATFORM to choose something else.
+  if (deskflow::platform::isWayland() && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM") &&
+      !qEnvironmentVariableIsEmpty("DISPLAY"))
+    qputenv("QT_QPA_PLATFORM", "xcb");
 #endif
 
   QCoreApplication::setApplicationName(kAppName);

@@ -1216,18 +1216,6 @@ Additionally, check you are able to %1 the server config file: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Files copied on %1</source>
-        <extracomment>%1 is a computer name</extracomment>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>%n file(s) can be pasted here. Click here or use Edit &gt; Paste files copied on %1.</source>
-        <extracomment>%1 is a computer name</extracomment>
-        <translation type="unfinished">
-            <numerusform></numerusform>
-        </translation>
-    </message>
-    <message>
         <source>&amp;Paste files copied on %1</source>
         <extracomment>%1 is a computer name</extracomment>
         <translation type="unfinished"></translation>

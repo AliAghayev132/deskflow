@@ -32,11 +32,21 @@ bool isFullScreenAppInFront()
   return state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_BUSY || state == QUNS_PRESENTATION_MODE;
 }
 
+bool canShowSeeThroughWindows()
+{
+  return true;
+}
+
 #elif defined(__APPLE__)
 
 bool isFullScreenAppInFront()
 {
   return isOSXFullScreenAppInFront();
+}
+
+bool canShowSeeThroughWindows()
+{
+  return true;
 }
 
 #else
@@ -56,6 +66,8 @@ struct X11
       Display *, Window, Atom, long, long, int, Atom, Atom *, int *, unsigned long *, unsigned long *, unsigned char **
   ) = nullptr;
   int (*freeData)(void *) = nullptr;
+  Window (*getSelectionOwner)(Display *, Atom) = nullptr;
+  int (*defaultScreen)(Display *) = nullptr;
   Display *display = nullptr;
   Atom activeWindow = 0;
   Atom wmState = 0;
@@ -71,7 +83,10 @@ struct X11
     defaultRootWindow = reinterpret_cast<decltype(defaultRootWindow)>(dlsym(library, "XDefaultRootWindow"));
     getWindowProperty = reinterpret_cast<decltype(getWindowProperty)>(dlsym(library, "XGetWindowProperty"));
     freeData = reinterpret_cast<decltype(freeData)>(dlsym(library, "XFree"));
-    if (!openDisplay || !internAtom || !defaultRootWindow || !getWindowProperty || !freeData)
+    getSelectionOwner = reinterpret_cast<decltype(getSelectionOwner)>(dlsym(library, "XGetSelectionOwner"));
+    defaultScreen = reinterpret_cast<decltype(defaultScreen)>(dlsym(library, "XDefaultScreen"));
+    if (!openDisplay || !internAtom || !defaultRootWindow || !getWindowProperty || !freeData || !getSelectionOwner ||
+        !defaultScreen)
       return false;
     display = openDisplay(nullptr);
     if (!display)
@@ -107,6 +122,13 @@ struct X11
     return copied;
   }
 };
+
+X11 *x11Display()
+{
+  static X11 x11;
+  static const bool loaded = x11.load();
+  return loaded ? &x11 : nullptr;
+}
 } // namespace
 
 bool isFullScreenAppInFront()
@@ -114,10 +136,10 @@ bool isFullScreenAppInFront()
   if (QGuiApplication::platformName() != QLatin1String("xcb"))
     return false;
 
-  static X11 x11;
-  static const bool loaded = x11.load();
-  if (!loaded)
+  auto *display = x11Display();
+  if (!display)
     return false;
+  auto &x11 = *display;
 
   X11::Window active = 0;
   if (x11.read(x11.defaultRootWindow(x11.display), x11.activeWindow, &active, 1) != 1 || active == 0)
@@ -130,6 +152,20 @@ bool isFullScreenAppInFront()
       return true;
   }
   return false;
+}
+
+bool canShowSeeThroughWindows()
+{
+  // Wayland compositors always blend windows
+  if (QGuiApplication::platformName() != QLatin1String("xcb"))
+    return true;
+
+  auto *x11 = x11Display();
+  if (!x11)
+    return false;
+  // A compositing manager owns this selection, without one window opacity does nothing
+  const auto name = QStringLiteral("_NET_WM_CM_S%1").arg(x11->defaultScreen(x11->display)).toLatin1();
+  return x11->getSelectionOwner(x11->display, x11->internAtom(x11->display, name.constData(), 0)) != 0;
 }
 
 #endif

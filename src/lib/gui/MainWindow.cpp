@@ -1070,9 +1070,14 @@ void MainWindow::handleLogLine(const QString &line)
 
 void MainWindow::setActiveHere(bool active)
 {
+  const bool entered = active && !m_activeHere;
   m_activeHere = active;
   updateCursorLock();
   m_dimmer->setDimmed(!active && m_actionDimInactive->isChecked() && m_coreProcess.isStarted());
+
+  // The core may put the other computer's text on the clipboard on the way in, the files go after it
+  if (entered)
+    QTimer::singleShot(kAutoPullDelay, this, &MainWindow::autoPullRemoteFiles);
 }
 
 void MainWindow::handleUnrecognisedClient(const QString &clientName)
@@ -2067,15 +2072,10 @@ QString MainWindow::handlePeerRequest(const PeerRequest &request)
     m_remoteCopy.address = request.address;
     m_remoteCopy.count = request.count;
     m_remoteCopy.age.start();
+    m_remoteCopy.pulled = false;
     updatePasteAction();
-    notify(
-        //: %1 is a computer name
-        tr("Files copied on %1").arg(from),
-        //: %1 is a computer name
-        tr("%n file(s) can be pasted here. Click here or use Edit > Paste files copied on %1.", "", request.count)
-            .arg(from)
-    );
-    m_notificationAction = [this] { pasteRemoteFiles(); };
+    // They are fetched when the cursor comes here, ready for Ctrl+V
+    qInfo().noquote() << from << "copied" << request.count << "file(s)";
     // Clients only know the server, so it tells the other clients and passes the files on
     if (m_coreProcess.mode() == CoreMode::Server)
       sendRequest(filetransfer::kRequestCopied, request.count, request.address, from);
@@ -2133,6 +2133,12 @@ void MainWindow::clipboardChanged()
   if (files == m_copiedFiles)
     return;
   m_copiedFiles = files;
+
+  // Files copied here are newer than the ones copied on another computer
+  if (!files.isEmpty() && !m_remoteCopy.name.isEmpty()) {
+    m_remoteCopy = {};
+    updatePasteAction();
+  }
   if (!files.isEmpty() && m_coreProcess.isStarted())
     sendRequest(filetransfer::kRequestCopied, static_cast<int>(files.size()));
 }
@@ -2160,6 +2166,8 @@ void MainWindow::pasteRemoteFiles()
     return;
 
   const auto name = m_remoteCopy.name;
+  m_remoteCopy.pulled = true;
+  m_autoPull = false;
   //: %1 is a computer name
   m_statusBar->showMessage(tr("Asking %1 for the copied files...").arg(name));
   requestPull(name, m_remoteCopy.address, [this, name](const QString &answer, const QString &error) {
@@ -2169,6 +2177,27 @@ void MainWindow::pasteRemoteFiles()
       //: %1 is a computer name
       m_statusBar->showMessage(tr("%1 has no copied files any more").arg(name), 10000);
     } else {
+      //: %1 is a computer name, %2 the reason
+      m_statusBar->showMessage(tr("Could not get the files from %1: %2").arg(name, error), 15000);
+    }
+  });
+}
+
+void MainWindow::autoPullRemoteFiles()
+{
+  updatePasteAction();
+  if (!m_activeHere || m_remoteCopy.pulled || !m_actionPasteFiles->isEnabled())
+    return;
+
+  const auto name = m_remoteCopy.name;
+  qInfo().noquote() << "fetching the files copied on" << name << "so they can be pasted here";
+  m_remoteCopy.pulled = true;
+  m_autoPull = true;
+  requestPull(name, m_remoteCopy.address, [this, name](const QString &answer, const QString &error) {
+    if (answer == QLatin1String("accept"))
+      return;
+    m_autoPull = false;
+    if (answer != QLatin1String("decline")) {
       //: %1 is a computer name, %2 the reason
       m_statusBar->showMessage(tr("Could not get the files from %1: %2").arg(name, error), 15000);
     }
@@ -2258,6 +2287,7 @@ void MainWindow::fileOffered(int id, const FileOffer &offer)
 {
   const auto from = offer.from.isEmpty() ? offer.address.toString() : offer.from;
   m_offerSenders.insert(id, from);
+  bool pullAfterAsking = false;
 
   // Files this computer asked for go straight to the clipboard, or on to the client that asked the server.
   // Passing them on through the server can take a while for big files.
@@ -2275,9 +2305,16 @@ void MainWindow::fileOffered(int id, const FileOffer &offer)
       m_fileReceiver->accept(id, folder);
       return;
     }
-    m_pullIds.insert(id);
-    m_fileReceiver->accept(id, downloadsFolder());
-    return;
+    // Fetched by itself: big ones are asked about first, the person may not want them all
+    const bool automatic = std::exchange(m_autoPull, false);
+    if (!automatic || offer.totalSize() <= kAutoPullLimit) {
+      m_pullIds.insert(id);
+      if (automatic)
+        m_autoPullIds.insert(id);
+      m_fileReceiver->accept(id, downloadsFolder());
+      return;
+    }
+    pullAfterAsking = true;
   }
 
   QStringList shown;
@@ -2315,8 +2352,11 @@ void MainWindow::fileOffered(int id, const FileOffer &offer)
   box->addButton(tr("Decline"), QMessageBox::RejectRole);
   box->setDefaultButton(qobject_cast<QPushButton *>(box->buttons().last()));
 
-  connect(box, &QMessageBox::buttonClicked, this, [this, id, accept, folder](QAbstractButton *button) {
+  connect(box, &QMessageBox::buttonClicked, this, [this, id, accept, folder, pullAfterAsking](QAbstractButton *button) {
     if (button == accept) {
+      // Copied files that were asked about still end up on the clipboard
+      if (pullAfterAsking)
+        m_pullIds.insert(id);
       m_fileReceiver->accept(id, folder);
     } else {
       m_offerSenders.remove(id);
@@ -2348,6 +2388,7 @@ void MainWindow::filesReceived(int id, bool ok, const QString &error, const QStr
       cleanUp();
     return;
   }
+  const bool automatic = m_autoPullIds.remove(id);
   if (m_pullIds.remove(id) && ok) {
     // Put them on the clipboard as files, ready to paste in Explorer, Finder or a file manager
     auto data = new QMimeData;
@@ -2367,7 +2408,9 @@ void MainWindow::filesReceived(int id, bool ok, const QString &error, const QStr
     //: %1 is a computer name
     const auto text = tr("%n file(s) from %1 are ready to paste", "", static_cast<int>(files.size())).arg(from);
     m_statusBar->showMessage(text, 15000);
-    notify(tr("Files received"), text, files.isEmpty() ? QString() : QFileInfo(files.first()).absolutePath());
+    // Fetched by itself as the cursor came here, the person is about to paste them
+    if (!automatic)
+      notify(tr("Files received"), text, files.isEmpty() ? QString() : QFileInfo(files.first()).absolutePath());
     return;
   }
   if (ok) {

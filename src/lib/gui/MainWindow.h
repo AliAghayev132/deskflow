@@ -269,6 +269,7 @@ private:
   void clipboardChanged();
   /// Ask the computer that copied files to send them here
   void pasteRemoteFiles();
+  void autoPullRemoteFiles();
   void updatePasteAction();
   /// Dim this computer's screens while the cursor is on another one
   void setActiveHere(bool active);
@@ -327,6 +328,10 @@ private:
   inline static const auto m_guiSocketName = QStringLiteral("deskflow-gui");
   static constexpr int kWatchInterval = 5000; ///< ms between network and sleep checks
   static constexpr int kSleepGap = 30000;     ///< ms a check may be late before we assume the computer slept
+  /// ms after the cursor comes here before files copied elsewhere are fetched, after the core's clipboard
+  static constexpr int kAutoPullDelay = 300;
+  /// Copied files bigger than this are asked about instead of fetched by themselves
+  static constexpr qint64 kAutoPullLimit = 512LL * 1024 * 1024;
   inline static const auto m_nameRegEx = QRegularExpression(QStringLiteral("^[\\w\\-_\\.]{0,255}$"));
 
   bool m_secureSocket = false;
@@ -407,10 +412,14 @@ private:
     QHostAddress address;
     int count = 0;
     QElapsedTimer age;
+    bool pulled = false; ///< already fetched, so it isn't fetched again on every visit
   } m_remoteCopy;
   QHostAddress m_pullFrom;
   QElapsedTimer m_pullAge;
   QSet<int> m_pullIds;
+  /// The pull in progress started by itself when the cursor came here, see autoPullRemoteFiles
+  bool m_autoPull = false;
+  QSet<int> m_autoPullIds;
   /// The server passes copied files between two clients through a temporary folder
   struct Relay
   {

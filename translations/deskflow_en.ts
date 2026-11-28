@@ -48,7 +48,7 @@
     <message numerus="yes">
         <source>%n file(s) can be pasted here. Click here or use Edit &gt; Paste files copied on %1.</source>
         <extracomment>%1 is a computer name</extracomment>
-        <translation>
+        <translation type="vanished">
             <numerusform>A file can be pasted here. Click here or use Edit &gt; Paste files copied on %1.</numerusform>
             <numerusform>%n files can be pasted here. Click here or use Edit &gt; Paste files copied on %1.</numerusform>
         </translation>

@@ -5,8 +5,9 @@ sdk: org.kde.Sdk
 command: deskflow
 finish-args:
   - --share=ipc
-  - --socket=wayland
-  - --socket=fallback-x11
+  # X11 even on Wayland: there only the focused window can see and change the clipboard,
+  # which copying files between computers needs while the app is in the background
+  - --socket=x11
   - --share=network
   - --device=dri
   - --talk-name=org.kde.StatusNotifierWatcher

@@ -1222,12 +1222,12 @@ Bağlı bir IP artık geçersiz, sunucuyu yeniden başlatmanız gerekebilir.</tr
     <message>
         <source>Files copied on %1</source>
         <extracomment>%1 is a computer name</extracomment>
-        <translation>%1 bilgisayarında dosyalar kopyalandı</translation>
+        <translation type="vanished">%1 bilgisayarında dosyalar kopyalandı</translation>
     </message>
     <message numerus="yes">
         <source>%n file(s) can be pasted here. Click here or use Edit &gt; Paste files copied on %1.</source>
         <extracomment>%1 is a computer name</extracomment>
-        <translation>
+        <translation type="vanished">
             <numerusform>%n dosya buraya yapıştırılabilir. Buraya tıklayın veya Düzen &gt; %1 bilgisayarında kopyalanan dosyaları yapıştır&apos;ı kullanın.</numerusform>
         </translation>
     </message>

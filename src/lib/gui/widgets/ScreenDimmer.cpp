@@ -6,10 +6,14 @@
 
 #include "ScreenDimmer.h"
 
+#include "gui/core/FullScreenDetector.h"
+
 #include <QGuiApplication>
 #include <QPropertyAnimation>
 #include <QScreen>
 #include <QWidget>
+
+#include <utility>
 
 ScreenDimmer::ScreenDimmer(QObject *parent) : QObject(parent)
 {
@@ -38,6 +42,14 @@ void ScreenDimmer::setDimmed(bool dimmed)
 {
   if (m_dimmed == dimmed)
     return;
+
+  // Without a compositor the overlay would be solid black instead of a dim
+  if (dimmed && !deskflow::gui::canShowSeeThroughWindows()) {
+    static bool warned = false;
+    if (!std::exchange(warned, true))
+      qInfo("the screen is not dimmed, the desktop doesn't support see-through windows");
+    return;
+  }
   m_dimmed = dimmed;
 
   if (dimmed && m_overlays.isEmpty())

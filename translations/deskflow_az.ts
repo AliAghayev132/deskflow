@@ -1227,12 +1227,12 @@ Bağlanmış IP artıq keçərsizdir, serveri yenidən başlatmaq lazım ola bil
     <message>
         <source>Files copied on %1</source>
         <extracomment>%1 is a computer name</extracomment>
-        <translation>%1 kompüterində fayllar kopyalandı</translation>
+        <translation type="vanished">%1 kompüterində fayllar kopyalandı</translation>
     </message>
     <message numerus="yes">
         <source>%n file(s) can be pasted here. Click here or use Edit &gt; Paste files copied on %1.</source>
         <extracomment>%1 is a computer name</extracomment>
-        <translation>
+        <translation type="vanished">
             <numerusform>%n faylı burada yapışdırmaq olar. Buraya klikləyin və ya Redaktə &gt; %1 kompüterində kopyalanan faylları yapışdır.</numerusform>
             <numerusform>%n faylı burada yapışdırmaq olar. Buraya klikləyin və ya Redaktə &gt; %1 kompüterində kopyalanan faylları yapışdır.</numerusform>
         </translation>

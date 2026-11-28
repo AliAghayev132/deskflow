@@ -17,4 +17,9 @@ namespace deskflow::gui {
  */
 bool isFullScreenAppInFront();
 
+/**
+ * @brief False on X11 without a compositing manager, where a half transparent window is solid
+ */
+bool canShowSeeThroughWindows();
+
 } // namespace deskflow::gui
